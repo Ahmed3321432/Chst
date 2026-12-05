@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, PII (email, phoneNumber), and user settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name (1-50 chars)." },
+        "handle": { "type": "string", "description": "Unique handle (2-30 alphanumeric/underscore/dot chars)." },
+        "email": { "type": "string", "description": "Optional email address (PII, owner-only)." },
+        "phoneNumber": { "type": "string", "description": "Optional phone number (PII, owner-only)." },
+        "bio": { "type": "string", "description": "Short bio (0-200 chars)." },
+        "onlineStatus": { "type": "string", "enum": ["ONLINE", "BUSY", "AWAY"], "description": "Availability status." },
+        "avatarColorIndex": { "type": "integer", "description": "Avatar color palette index (0-7)." },
+        "discoverable": { "type": "boolean", "description": "Whether the user appears in the public directory." },
+        "darkModeEnabled": { "type": "boolean", "description": "User dark theme preference." },
+        "notificationsEnabled": { "type": "boolean", "description": "In-app notification preference." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "handle", "bio", "onlineStatus", "avatarColorIndex", "discoverable", "darkModeEnabled", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public profile used for starting private chats and displaying member info.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Public display name." },
+        "handle": { "type": "string", "description": "Public handle." },
+        "bio": { "type": "string", "description": "Public bio." },
+        "onlineStatus": { "type": "string", "enum": ["ONLINE", "BUSY", "AWAY"], "description": "Availability status." },
+        "avatarColorIndex": { "type": "integer", "description": "Avatar color palette index (0-7)." },
+        "discoverable": { "type": "boolean", "description": "Discoverability flag." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "handle", "bio", "onlineStatus", "avatarColorIndex", "discoverable", "createdAt", "updatedAt"]
+    },
+    "PrivateChat": {
+      "title": "PrivateChat",
+      "description": "One-on-one private chat thread metadata.",
+      "type": "object",
+      "properties": {
+        "userOneId": { "type": "string", "description": "First participant UID." },
+        "userOneName": { "type": "string", "description": "First participant display name." },
+        "userOneColor": { "type": "integer", "description": "First participant avatar color index." },
+        "userTwoId": { "type": "string", "description": "Second participant UID." },
+        "userTwoName": { "type": "string", "description": "Second participant display name." },
+        "userTwoColor": { "type": "integer", "description": "Second participant avatar color index." },
+        "participantUids": { "type": "array", "description": "Bounded 2-element list of participant UIDs." },
+        "lastMessageText": { "type": "string", "description": "Latest message preview." },
+        "lastMessageSenderId": { "type": "string", "description": "UID of latest message sender." },
+        "lastMessageAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest message." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userOneId", "userOneName", "userOneColor", "userTwoId", "userTwoName", "userTwoColor", "participantUids", "lastMessageText", "lastMessageSenderId", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "PrivateMessage": {
+      "title": "PrivateMessage",
+      "description": "Message inside a 1-on-1 private chat.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "description": "Sender UID." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "text": { "type": "string", "description": "Message body." },
+        "participantUids": { "type": "array", "description": "Denormalized 2-element participant UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["senderId", "senderName", "text", "participantUids", "createdAt"]
+    },
+    "GroupChat": {
+      "title": "GroupChat",
+      "description": "Group chat room metadata with bounded membership list (max 50).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Group name (2-60 chars)." },
+        "description": { "type": "string", "description": "Group description (0-250 chars)." },
+        "ownerId": { "type": "string", "description": "Creator UID." },
+        "ownerName": { "type": "string", "description": "Creator display name." },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"], "description": "PUBLIC or PRIVATE." },
+        "avatarColorIndex": { "type": "integer", "description": "Group avatar color index (0-7)." },
+        "memberUids": { "type": "array", "description": "Bounded member UID list (1-50 members)." },
+        "lastMessageText": { "type": "string", "description": "Latest message preview." },
+        "lastMessageSenderName": { "type": "string", "description": "Latest sender display name." },
+        "lastMessageAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest message." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["name", "description", "ownerId", "ownerName", "visibility", "avatarColorIndex", "memberUids", "lastMessageText", "lastMessageSenderName", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "GroupMessage": {
+      "title": "GroupMessage",
+      "description": "Message inside a group chat room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "description": "Sender UID." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "senderColorIndex": { "type": "integer", "description": "Sender avatar color index (0-7)." },
+        "text": { "type": "string", "description": "Message body." },
+        "groupVisibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"], "description": "Denormalized group visibility." },
+        "memberUids": { "type": "array", "description": "Denormalized group member UIDs (1-50)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["senderId", "senderName", "senderColorIndex", "text", "groupVisibility", "memberUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private user profile, PII, and app settings."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII user directory for starting chats."
+    },
+    "/private_chats/{chatId}": {
+      "schema": { "$ref": "#/entities/PrivateChat" },
+      "description": "1-on-1 private chat threads between two users."
+    },
+    "/private_chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/PrivateMessage" },
+      "description": "Messages inside a 1-on-1 private chat."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/GroupChat" },
+      "description": "Group chat rooms with bounded membership."
+    },
+    "/groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GroupMessage" },
+      "description": "Messages inside a group chat room."
+    }
+  }
+}

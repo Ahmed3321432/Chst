@@ -1,0 +1,6 @@
+{
+  "name": "تواصل",
+  "description": "تطبيق محادثات متكامل للمحادثات الخاصة والمجموعات والملف الشخصي والإعدادات",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
