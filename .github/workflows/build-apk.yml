@@ -8,6 +8,10 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: ${{ runner.tool_cache }}/android-sdk
+      ANDROID_SDK_ROOT: ${{ runner.tool_cache }}/android-sdk
+      JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
 
     steps:
       - name: Checkout repository
@@ -21,6 +25,40 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        continue-on-error: true
+
+      - name: Accept Android SDK licenses
+        continue-on-error: false
+        run: |
+          if ! command -v sdkmanager >/dev/null 2>&1; then
+            for candidate in "$ANDROID_HOME" "/usr/local/lib/android/sdk"; do
+              BIN_PATH=$(find "$candidate" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+              if [ -n "$BIN_PATH" ]; then
+                echo "ANDROID_HOME=$candidate" >> "$GITHUB_ENV"
+                echo "ANDROID_SDK_ROOT=$candidate" >> "$GITHUB_ENV"
+                echo "$(dirname "$BIN_PATH")" >> "$GITHUB_PATH"
+                export PATH="$(dirname "$BIN_PATH"):$PATH"
+                break
+              fi
+            done
+          fi
+          set +o pipefail
+          yes | sdkmanager --licenses
+
+      - name: Install required Android SDK packages
+        run: |
+          for attempt in 1 2; do
+            if sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"; then
+              break
+            fi
+            if [ "$attempt" -eq 2 ]; then
+              exit 1
+            fi
+            sleep 5
+          done
+
+      - name: List installed Android SDK packages
+        run: sdkmanager --list_installed
 
       - name: Prepare debug keystore
         run: |
