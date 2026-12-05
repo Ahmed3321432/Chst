@@ -9,8 +9,8 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     env:
-      ANDROID_HOME: ${{ runner.tool_cache }}/android-sdk
-      ANDROID_SDK_ROOT: ${{ runner.tool_cache }}/android-sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
 
     steps:
@@ -31,7 +31,7 @@ jobs:
         continue-on-error: false
         run: |
           if ! command -v sdkmanager >/dev/null 2>&1; then
-            for candidate in "$ANDROID_HOME" "/usr/local/lib/android/sdk"; do
+            for candidate in "$ANDROID_HOME" "/usr/local/lib/android/sdk" "$RUNNER_TOOL_CACHE/android-sdk"; do
               BIN_PATH=$(find "$candidate" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
               if [ -n "$BIN_PATH" ]; then
                 echo "ANDROID_HOME=$candidate" >> "$GITHUB_ENV"
