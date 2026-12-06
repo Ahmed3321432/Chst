@@ -62,13 +62,42 @@ jobs:
 
       - name: Prepare debug keystore
         run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            fi
+          GENERATED_KEYSTORE=false
+          if [ -f app/debug.keystore ]; then
+            KEYSTORE_PATH="app/debug.keystore"
+          elif [ -f app/debug.keystore.base64 ]; then
+            base64 -d app/debug.keystore.base64 > app/debug.keystore
+            KEYSTORE_PATH="app/debug.keystore"
+          elif [ -f debug.keystore ]; then
+            KEYSTORE_PATH="debug.keystore"
+          elif [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+            KEYSTORE_PATH="debug.keystore"
+          else
+            keytool -genkeypair -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            KEYSTORE_PATH="app/debug.keystore"
+            GENERATED_KEYSTORE=true
           fi
+
+          if [ "$KEYSTORE_PATH" != "debug.keystore" ] && [ ! -f debug.keystore ]; then
+            cp "$KEYSTORE_PATH" debug.keystore
+          fi
+
+          echo "KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "GENERATED_KEYSTORE=$GENERATED_KEYSTORE" >> "$GITHUB_ENV"
+
+      - name: Print keystore SHA-1 fingerprint
+        run: |
+          echo "Keystore path: $KEYSTORE_PATH"
+          keytool -list -v -keystore "$KEYSTORE_PATH" -alias androiddebugkey -storepass android
+
+      - name: Upload generated debug keystore
+        if: env.GENERATED_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-keystore
+          path: app/debug.keystore
+          retention-days: 30
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
