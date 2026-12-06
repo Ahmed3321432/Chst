@@ -280,6 +280,35 @@ class ChatRepository(
         }
     }
 
+    suspend fun findUsersByPhoneNumbers(e164Numbers: List<String>): Result<List<UserProfile>> {
+        val path = "users"
+        return try {
+            val uid = requireUserId()
+            val cleaned = e164Numbers
+                .map { it.trim() }
+                .filter { it.length >= 7 && it.length <= 25 }
+                .distinct()
+            if (cleaned.isEmpty()) {
+                return Result.success(emptyList())
+            }
+            val matched = mutableListOf<UserProfile>()
+            cleaned.chunked(10).forEach { batch ->
+                val snap = db.collection("users")
+                    .whereIn("phoneNumber", batch)
+                    .get()
+                    .await()
+                val docs = snap.toObjects(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                matched += docs.filter { it.userId != uid && !it.phoneNumber.isNullOrBlank() }
+            }
+            Result.success(matched.distinctBy { it.userId })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            Result.failure(e)
+        }
+    }
+
     fun observePrivateChats(userId: String): Flow<List<PrivateChat>> = flow {
         val uid = requireUserId()
         check(uid == userId)
@@ -362,6 +391,8 @@ class ChatRepository(
         chat: PrivateChat,
         senderName: String,
         text: String,
+        replyToMessageId: String? = null,
+        replyToText: String? = null,
     ): Result<Unit> {
         var path = "private_chats/${chat.id}/messages"
         return try {
@@ -374,6 +405,8 @@ class ChatRepository(
                 "المحادثة غير صالحة"
             }
             val safeSenderName = senderName.trim().ifBlank { "مستخدم" }.take(50)
+            val cleanReplyId = replyToMessageId?.trim()?.takeIf { it.isNotEmpty() }?.take(128)
+            val cleanReplyText = replyToText?.trim()?.takeIf { it.isNotEmpty() }?.take(500)
             val msgRef = db.collection("private_chats").document(chat.id)
                 .collection("messages").document()
             path = msgRef.path
@@ -383,8 +416,10 @@ class ChatRepository(
                 "senderName" to safeSenderName,
                 "text" to cleanText,
                 "participantUids" to chat.participantUids,
+                "replyToMessageId" to cleanReplyId,
+                "replyToText" to cleanReplyText,
                 "createdAt" to FieldValue.serverTimestamp(),
-            )
+            ).filterValues { it != null }
             msgRef.set(msgPayload).await()
 
             path = "private_chats/${chat.id}"
@@ -591,6 +626,8 @@ class ChatRepository(
         group: GroupChat,
         senderProfile: UserProfile,
         text: String,
+        replyToMessageId: String? = null,
+        replyToText: String? = null,
     ): Result<Unit> {
         var path = "groups/${group.id}/messages"
         return try {
@@ -603,6 +640,8 @@ class ChatRepository(
                 "يجب أن تكون عضواً لإرسال الرسائل"
             }
             val safeSenderName = senderProfile.displayName.ifBlank { "مستخدم" }.take(50)
+            val cleanReplyId = replyToMessageId?.trim()?.takeIf { it.isNotEmpty() }?.take(128)
+            val cleanReplyText = replyToText?.trim()?.takeIf { it.isNotEmpty() }?.take(500)
             val msgRef = db.collection("groups").document(group.id)
                 .collection("messages").document()
             path = msgRef.path
@@ -614,8 +653,10 @@ class ChatRepository(
                 "text" to cleanText,
                 "groupVisibility" to group.visibility,
                 "memberUids" to group.memberUids,
+                "replyToMessageId" to cleanReplyId,
+                "replyToText" to cleanReplyText,
                 "createdAt" to FieldValue.serverTimestamp(),
-            )
+            ).filterValues { it != null }
             msgRef.set(msgPayload).await()
 
             path = "groups/${group.id}"

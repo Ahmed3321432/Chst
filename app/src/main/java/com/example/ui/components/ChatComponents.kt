@@ -1,14 +1,18 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -22,8 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -38,7 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,16 +60,63 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.OnlineStatus
 import com.example.ui.theme.AvatarPalette
-import com.example.ui.theme.IncomingBubbleDark
-import com.example.ui.theme.IncomingBubbleLight
-import com.example.ui.theme.OutgoingBubbleDark
-import com.example.ui.theme.OutgoingBubbleLight
 import com.example.ui.theme.StatusAway
 import com.example.ui.theme.StatusBusy
 import com.example.ui.theme.StatusOnline
+import com.example.ui.theme.TonalAmberBg
+import com.example.ui.theme.TonalAmberFg
+import com.example.ui.theme.TonalBlueBg
+import com.example.ui.theme.TonalBlueFg
+import com.example.ui.theme.TonalLavenderBg
+import com.example.ui.theme.TonalLavenderFg
+import com.example.ui.theme.TonalMintBg
+import com.example.ui.theme.TonalMintFg
+import com.example.ui.theme.TonalPinkBg
+import com.example.ui.theme.TonalPinkFg
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Locale
+
+enum class TonalChipTone {
+    LAVENDER,
+    MINT,
+    PINK,
+    AMBER,
+    BLUE,
+}
+
+@Composable
+fun TonalIconPill(
+    icon: ImageVector,
+    contentDescription: String?,
+    tone: TonalChipTone,
+    modifier: Modifier = Modifier,
+    size: Dp = 42.dp,
+    iconSize: Dp = 20.dp,
+) {
+    val (bg, fg) = when (tone) {
+        TonalChipTone.LAVENDER -> TonalLavenderBg to TonalLavenderFg
+        TonalChipTone.MINT -> TonalMintBg to TonalMintFg
+        TonalChipTone.PINK -> TonalPinkBg to TonalPinkFg
+        TonalChipTone.AMBER -> TonalAmberBg to TonalAmberFg
+        TonalChipTone.BLUE -> TonalBlueBg to TonalBlueFg
+    }
+    Surface(
+        color = bg,
+        contentColor = fg,
+        shape = CircleShape,
+        modifier = modifier.size(size),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = fg,
+                modifier = Modifier.size(iconSize),
+            )
+        }
+    }
+}
 
 fun formatChatTime(timestamp: Timestamp?): String {
     if (timestamp == null) return ""
@@ -127,14 +184,21 @@ fun EmptyStateView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_chat_empty_1796509023149),
-            contentDescription = title,
-            modifier = Modifier
-                .size(168.dp)
-                .clip(RoundedCornerShape(32.dp)),
-            contentScale = ContentScale.Crop,
-        )
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.padding(4.dp),
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_chat_empty_1796509023149),
+                contentDescription = title,
+                modifier = Modifier
+                    .size(168.dp)
+                    .clip(RoundedCornerShape(28.dp)),
+                contentScale = ContentScale.Crop,
+            )
+        }
         Spacer(modifier = Modifier.height(20.dp))
         Text(
             text = title,
@@ -154,17 +218,25 @@ fun EmptyStateView(
             Spacer(modifier = Modifier.height(20.dp))
             Button(
                 onClick = onAction,
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .testTag(actionTestTag),
-                shape = RoundedCornerShape(16.dp),
             ) {
-                Text(text = actionLabel)
+                Text(
+                    text = actionLabel,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageBubble(
     senderName: String,
@@ -173,34 +245,42 @@ fun MessageBubble(
     isOutgoing: Boolean,
     showSenderName: Boolean,
     senderColorIndex: Int,
+    replyToText: String? = null,
+    onLongPress: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     val bubbleColor = if (isOutgoing) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.primaryContainer
     } else {
         MaterialTheme.colorScheme.surface
     }
     val textColor = if (isOutgoing) {
-        MaterialTheme.colorScheme.onPrimary
+        MaterialTheme.colorScheme.onPrimaryContainer
     } else {
         MaterialTheme.colorScheme.onSurface
     }
     val metaColor = if (isOutgoing) {
-        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
+        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val quoteContainerColor = if (isOutgoing) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.background
+    }
 
     val bubbleShape = if (isOutgoing) {
-        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp)
+        RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 28.dp, bottomEnd = 8.dp)
     } else {
-        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp)
+        RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 8.dp, bottomEnd = 28.dp)
     }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(horizontal = 14.dp, vertical = 4.dp),
         horizontalArrangement = if (isOutgoing) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -208,7 +288,7 @@ fun MessageBubble(
             AvatarCircle(
                 name = senderName,
                 colorIndex = senderColorIndex,
-                size = 30.dp,
+                size = 32.dp,
             )
             Spacer(modifier = Modifier.width(8.dp))
         }
@@ -216,11 +296,22 @@ fun MessageBubble(
         Surface(
             color = bubbleColor,
             shape = bubbleShape,
-            tonalElevation = if (isOutgoing) 0.dp else 1.dp,
-            shadowElevation = if (isOutgoing) 1.dp else 0.5.dp,
-            modifier = Modifier.widthIn(max = 290.dp),
+            tonalElevation = 0.dp,
+            shadowElevation = if (isOutgoing) 0.dp else 0.5.dp,
+            modifier = Modifier
+                .widthIn(max = 296.dp)
+                .clip(bubbleShape)
+                .combinedClickable(
+                    onClick = {},
+                    onLongClick = {
+                        if (onLongPress != null) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onLongPress()
+                        }
+                    },
+                ),
         ) {
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) {
                 if (showSenderName && !isOutgoing) {
                     Text(
                         text = senderName,
@@ -231,6 +322,38 @@ fun MessageBubble(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
+                }
+                if (!replyToText.isNullOrBlank()) {
+                    Surface(
+                        color = quoteContainerColor,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .height(IntrinsicSize.Min)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = replyToText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = text,
@@ -256,61 +379,135 @@ fun MessageComposerBar(
     text: String,
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
-    placeholder: String = "اكتب رسالتك هنا...",
+    replyingToSender: String? = null,
+    replyingToText: String? = null,
+    onCancelReply: (() -> Unit)? = null,
+    placeholder: String = "اكتب رسالة...",
     modifier: Modifier = Modifier,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp,
-        shadowElevation = 6.dp,
+        tonalElevation = 2.dp,
+        shadowElevation = 4.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .imePadding(),
         ) {
-            OutlinedTextField(
-                value = text,
-                onValueChange = onTextChange,
-                placeholder = { Text(placeholder) },
-                maxLines = 4,
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(
-                    onSend = { if (text.isNotBlank()) onSend() }
-                ),
+            AnimatedVisibility(visible = !replyingToText.isNullOrBlank()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 10.dp)
+                        .testTag("reply_preview_banner"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Reply,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "الرد على ${replyingToSender ?: "رسالة"}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = replyingToText.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (onCancelReply != null) {
+                            IconButton(
+                                onClick = onCancelReply,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("cancel_reply_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "إلغاء الرد",
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .testTag("message_input_field"),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            IconButton(
-                onClick = onSend,
-                enabled = text.isNotBlank(),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("send_message_button"),
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "إرسال الرسالة",
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = onTextChange,
+                    placeholder = { Text(placeholder) },
+                    maxLines = 4,
+                    shape = RoundedCornerShape(28.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primaryContainer,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        focusedContainerColor = MaterialTheme.colorScheme.background,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = { if (text.isNotBlank()) onSend() }
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("message_input_field"),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(
+                    onClick = onSend,
+                    enabled = text.isNotBlank(),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .testTag("send_message_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "إرسال الرسالة",
+                    )
+                }
             }
         }
     }

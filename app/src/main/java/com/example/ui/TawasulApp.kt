@@ -24,8 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -109,7 +111,7 @@ fun AppContent() {
 
     val user = currentUser
     if (user == null) {
-        TawasulTheme(darkTheme = isSystemInDarkTheme()) {
+        TawasulTheme(darkTheme = false) {
             AuthScreen(
                 onAuthSuccess = { currentUser = Firebase.auth.currentUser },
             )
@@ -147,6 +149,7 @@ private fun AuthenticatedChatApp(currentUserId: String) {
     val discoverableUsersState by chatViewModel.discoverableUsers.collectAsStateWithLifecycle()
     val privateChatsState by chatViewModel.privateChats.collectAsStateWithLifecycle()
     val unreadCounts by chatViewModel.unreadCounts.collectAsStateWithLifecycle()
+    val findFriendsState by chatViewModel.findFriendsState.collectAsStateWithLifecycle()
     val myGroupsState by chatViewModel.myGroups.collectAsStateWithLifecycle()
     val publicGroupsState by chatViewModel.publicGroups.collectAsStateWithLifecycle()
     val actionMessage by chatViewModel.actionMessage.collectAsStateWithLifecycle()
@@ -154,7 +157,7 @@ private fun AuthenticatedChatApp(currentUserId: String) {
     val phonePromptSkipped by chatViewModel.phonePromptSkipped.collectAsStateWithLifecycle()
 
     val myProfile = (myProfileState as? UiState.Success)?.data
-    val darkTheme = myProfile?.darkModeEnabled ?: isSystemInDarkTheme()
+    val darkTheme = myProfile?.darkModeEnabled ?: false
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(actionMessage) {
@@ -260,6 +263,7 @@ private fun AuthenticatedChatApp(currentUserId: String) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val useRail = maxWidth >= 600.dp
                     Scaffold(
+                        containerColor = MaterialTheme.colorScheme.background,
                         contentWindowInsets = WindowInsets.safeDrawing,
                         snackbarHost = { SnackbarHost(snackbarHostState) },
                         topBar = {
@@ -308,13 +312,20 @@ private fun AuthenticatedChatApp(currentUserId: String) {
                                         NavigationBarItem(
                                             selected = isSelected,
                                             onClick = { selectedTab = tab },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            ),
                                             icon = {
                                                 Icon(
                                                     imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                                                     contentDescription = tab.label,
                                                 )
                                             },
-                                            label = { Text(tab.label) },
+                                            label = { Text(tab.label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
                                             modifier = Modifier.testTag(tab.testTag),
                                         )
                                     }
@@ -337,13 +348,20 @@ private fun AuthenticatedChatApp(currentUserId: String) {
                                         NavigationRailItem(
                                             selected = isSelected,
                                             onClick = { selectedTab = tab },
+                                            colors = NavigationRailItemDefaults.colors(
+                                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            ),
                                             icon = {
                                                 Icon(
                                                     imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                                                     contentDescription = tab.label,
                                                 )
                                             },
-                                            label = { Text(tab.label) },
+                                            label = { Text(tab.label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
                                             modifier = Modifier.testTag(tab.testTag),
                                         )
                                     }
@@ -358,6 +376,13 @@ private fun AuthenticatedChatApp(currentUserId: String) {
                                         chatsState = privateChatsState,
                                         discoverableUsersState = discoverableUsersState,
                                         unreadCounts = unreadCounts,
+                                        findFriendsState = findFriendsState,
+                                        onFindFriends = {
+                                            chatViewModel.findFriendsFromContacts(context, myProfile?.phoneNumber)
+                                        },
+                                        onDismissFindFriends = {
+                                            chatViewModel.clearFindFriendsState()
+                                        },
                                         onOpenChat = { chatId ->
                                             chatViewModel.markPrivateChatRead(chatId)
                                             destination = ActiveDestination.PrivateChatRoom(chatId)

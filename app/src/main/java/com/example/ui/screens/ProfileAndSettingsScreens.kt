@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.OnlineStatus
 import com.example.data.model.UserProfile
 import com.example.ui.components.AvatarCircle
+import com.example.ui.components.TonalChipTone
+import com.example.ui.components.TonalIconPill
 import com.example.ui.theme.AvatarPalette
 
 @Composable
@@ -101,9 +103,9 @@ fun SettingsTab(
         ) {
             // Profile Hero Card
             Card(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpenProfile)
@@ -159,10 +161,12 @@ fun SettingsTab(
                             .minimumInteractiveComponentSize()
                             .testTag("edit_profile_button"),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
+                        TonalIconPill(
+                            icon = Icons.Filled.Edit,
                             contentDescription = "تعديل الملف الشخصي",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tone = TonalChipTone.LAVENDER,
+                            size = 40.dp,
+                            iconSize = 18.dp,
                         )
                     }
                 }
@@ -177,13 +181,15 @@ fun SettingsTab(
             )
 
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column {
                     SettingsSwitchRow(
                         icon = Icons.Filled.DarkMode,
+                        tone = TonalChipTone.AMBER,
                         title = "الوضع الليلي",
                         subtitle = "تبديل مظهر التطبيق بين الفاتح والداكن",
                         checked = profile.darkModeEnabled,
@@ -193,6 +199,7 @@ fun SettingsTab(
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                     SettingsSwitchRow(
                         icon = Icons.Filled.Notifications,
+                        tone = TonalChipTone.MINT,
                         title = "إشعارات الرسائل",
                         subtitle = "تنبيهات المحادثات الخاصة والمجموعات",
                         checked = profile.notificationsEnabled,
@@ -202,6 +209,7 @@ fun SettingsTab(
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                     SettingsSwitchRow(
                         icon = Icons.Filled.PersonSearch,
+                        tone = TonalChipTone.BLUE,
                         title = "الظهور في دليل الأعضاء",
                         subtitle = "السماح للآخرين بإيجادك وبدء محادثة خاصة معك",
                         checked = profile.discoverable,
@@ -220,20 +228,22 @@ fun SettingsTab(
             )
 
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     if (!profile.email.isNullOrBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Filled.AlternateEmail,
+                            TonalIconPill(
+                                icon = Icons.Filled.AlternateEmail,
                                 contentDescription = "البريد الإلكتروني",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
+                                tone = TonalChipTone.PINK,
+                                size = 40.dp,
+                                iconSize = 20.dp,
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
                                     text = "الحساب المرتبط",
@@ -250,7 +260,7 @@ fun SettingsTab(
                     }
                     OutlinedButton(
                         onClick = onSignOut,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error,
                         ),
@@ -278,6 +288,7 @@ fun SettingsTab(
 @Composable
 private fun SettingsSwitchRow(
     icon: ImageVector,
+    tone: TonalChipTone,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -291,20 +302,13 @@ private fun SettingsSwitchRow(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.size(40.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        TonalIconPill(
+            icon = icon,
+            contentDescription = title,
+            tone = tone,
+            size = 42.dp,
+            iconSize = 20.dp,
+        )
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -364,6 +368,7 @@ fun ProfileScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
@@ -529,7 +534,11 @@ fun ProfileScreen(
                         )
                     },
                     enabled = !isBusy && displayName.trim().isNotEmpty() && handleValid,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
@@ -539,11 +548,14 @@ fun ProfileScreen(
                     if (isBusy) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             strokeWidth = 2.dp,
                         )
                     } else {
-                        Text("حفظ التغييرات")
+                        Text(
+                            text = "حفظ التغييرات",
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }

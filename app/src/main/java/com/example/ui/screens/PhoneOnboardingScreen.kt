@@ -56,6 +56,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.TonalChipTone
+import com.example.ui.components.TonalIconPill
 
 data class CountryDialCode(
     val isoCode: String,
@@ -168,20 +170,13 @@ fun PhoneOnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.size(76.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.PhoneAndroid,
-                        contentDescription = "إضافة رقم الهاتف",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(38.dp),
-                    )
-                }
-            }
+            TonalIconPill(
+                icon = Icons.Filled.PhoneAndroid,
+                contentDescription = "إضافة رقم الهاتف",
+                tone = TonalChipTone.LAVENDER,
+                size = 76.dp,
+                iconSize = 36.dp,
+            )
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -203,9 +198,9 @@ fun PhoneOnboardingScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Card(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
@@ -343,10 +338,10 @@ fun PhoneOnboardingScreen(
                     Button(
                         onClick = { submit() },
                         enabled = !isBusy && phoneInput.isNotBlank(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -357,13 +352,14 @@ fun PhoneOnboardingScreen(
                         if (isBusy) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 strokeWidth = 2.dp,
                             )
                         } else {
                             Text(
                                 text = "حفظ رقم الهاتف",
                                 style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                     }

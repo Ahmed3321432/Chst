@@ -67,6 +67,8 @@
         "senderName": { "type": "string", "description": "Sender display name." },
         "text": { "type": "string", "description": "Message body." },
         "participantUids": { "type": "array", "description": "Denormalized 2-element participant UIDs." },
+        "replyToMessageId": { "type": "string", "description": "Optional ID of the message being replied to." },
+        "replyToText": { "type": "string", "description": "Optional quoted text of the message being replied to." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
       },
       "required": ["senderId", "senderName", "text", "participantUids", "createdAt"]
@@ -102,6 +104,8 @@
         "text": { "type": "string", "description": "Message body." },
         "groupVisibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"], "description": "Denormalized group visibility." },
         "memberUids": { "type": "array", "description": "Denormalized group member UIDs (1-50)." },
+        "replyToMessageId": { "type": "string", "description": "Optional ID of the message being replied to." },
+        "replyToText": { "type": "string", "description": "Optional quoted text of the message being replied to." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
       },
       "required": ["senderId", "senderName", "senderColorIndex", "text", "groupVisibility", "memberUids", "createdAt"]

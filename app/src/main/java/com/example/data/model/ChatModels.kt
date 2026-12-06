@@ -87,6 +87,8 @@ data class PrivateMessage(
     val senderName: String = "",
     val text: String = "",
     val participantUids: List<String> = emptyList(),
+    val replyToMessageId: String? = null,
+    val replyToText: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
 )
 
@@ -118,7 +120,25 @@ data class GroupMessage(
     val text: String = "",
     val groupVisibility: String = GroupVisibility.PUBLIC.name,
     val memberUids: List<String> = emptyList(),
+    val replyToMessageId: String? = null,
+    val replyToText: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
+data class DeviceContact(
+    val displayName: String,
+    val phoneNumberE164: String,
+)
+
+data class MatchedFriend(
+    val user: PublicProfile,
+    val phoneNumberE164: String,
+    val contactName: String,
+)
+
+data class FindFriendsResult(
+    val onTawasul: List<MatchedFriend>,
+    val toInvite: List<DeviceContact>,
 )
 
 sealed interface UiState<out T> {

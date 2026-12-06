@@ -77,6 +77,8 @@ service cloud.firestore {
              data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
              data.participantUids is list && data.participantUids.size() == 2 &&
              data.participantUids[0] is string && data.participantUids[1] is string &&
+             (!('replyToMessageId' in data) || (data.replyToMessageId is string && data.replyToMessageId.size() >= 1 && data.replyToMessageId.size() <= 128)) &&
+             (!('replyToText' in data) || (data.replyToText is string && data.replyToText.size() >= 1 && data.replyToText.size() <= 500)) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
@@ -105,13 +107,18 @@ service cloud.firestore {
              data.groupVisibility in ['PUBLIC', 'PRIVATE'] &&
              data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 &&
              data.memberUids[0] is string &&
+             (!('replyToMessageId' in data) || (data.replyToMessageId is string && data.replyToMessageId.size() >= 1 && data.replyToMessageId.size() <= 128)) &&
+             (!('replyToText' in data) || (data.replyToText is string && data.replyToText.size() >= 1 && data.replyToText.size() <= 500)) &&
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
-    // --- Collection 1: Private User Profiles & Settings (Owner-Only PII) ---
+    // --- Collection 1: Private User Profiles & Settings (Owner-Only PII, plus E.164 phone lookup) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
-      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow list: if isSignedIn() && (
+                    request.auth.uid == userId ||
+                    (resource.data.phoneNumber is string && resource.data.phoneNumber.size() >= 7)
+                  );
       allow create: if isSignedIn() &&
                        isValidId(userId) &&
                        request.auth.uid == userId &&
@@ -180,7 +187,7 @@ service cloud.firestore {
                          isValidId(messageId) &&
                          incoming().senderId == request.auth.uid &&
                          incoming().keys().hasAll(['senderId', 'senderName', 'text', 'participantUids', 'createdAt']) &&
-                         incoming().keys().hasOnly(['senderId', 'senderName', 'text', 'participantUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderId', 'senderName', 'text', 'participantUids', 'replyToMessageId', 'replyToText', 'createdAt']) &&
                          isValidPrivateMessage(incoming()) &&
                          exists(/databases/$(database)/documents/private_chats/$(chatId)) &&
                          (request.auth.uid in get(/databases/$(database)/documents/private_chats/$(chatId)).data.participantUids) &&
@@ -239,7 +246,7 @@ service cloud.firestore {
                          isValidId(messageId) &&
                          incoming().senderId == request.auth.uid &&
                          incoming().keys().hasAll(['senderId', 'senderName', 'senderColorIndex', 'text', 'groupVisibility', 'memberUids', 'createdAt']) &&
-                         incoming().keys().hasOnly(['senderId', 'senderName', 'senderColorIndex', 'text', 'groupVisibility', 'memberUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderId', 'senderName', 'senderColorIndex', 'text', 'groupVisibility', 'memberUids', 'replyToMessageId', 'replyToText', 'createdAt']) &&
                          isValidGroupMessage(incoming()) &&
                          exists(/databases/$(database)/documents/groups/$(groupId)) &&
                          (request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids) &&

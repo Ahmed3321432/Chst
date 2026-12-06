@@ -37,12 +37,14 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -74,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.GroupChat
+import com.example.data.model.GroupMessage
 import com.example.data.model.GroupVisibility
 import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
@@ -125,6 +128,12 @@ fun GroupsTab(
                     selected = !showDiscover,
                     onClick = { showDiscover = false },
                     label = { Text("مجموعاتي") },
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("groups_filter_mine"),
@@ -133,6 +142,12 @@ fun GroupsTab(
                     selected = showDiscover,
                     onClick = { showDiscover = true },
                     label = { Text("استكشاف المجموعات العامة") },
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("groups_filter_discover"),
@@ -188,8 +203,9 @@ fun GroupsTab(
 
         FloatingActionButton(
             onClick = { showCreateGroupSheet = true },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            shape = CircleShape,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(20.dp)
@@ -357,14 +373,18 @@ fun GroupsTab(
                         )
                     },
                     enabled = groupName.trim().length >= 2,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(52.dp)
                         .minimumInteractiveComponentSize()
                         .testTag("submit_create_group_button"),
                 ) {
-                    Text("إنشاء المجموعة")
+                    Text("إنشاء المجموعة", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -380,9 +400,9 @@ private fun GroupCardRow(
 ) {
     val visibility = GroupVisibility.fromRaw(group.visibility)
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
@@ -392,7 +412,7 @@ private fun GroupCardRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AvatarCircle(
@@ -482,6 +502,7 @@ fun GroupChatDetailScreen(
     val messagesState by messagesFlow.collectAsStateWithLifecycle(initialValue = UiState.Loading)
 
     var messageDraft by remember { mutableStateOf("") }
+    var replyingTo by remember(group.id) { mutableStateOf<GroupMessage?>(null) }
     var showGroupInfoSheet by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
@@ -493,6 +514,7 @@ fun GroupChatDetailScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Column {
@@ -562,14 +584,21 @@ fun GroupChatDetailScreen(
                 MessageComposerBar(
                     text = messageDraft,
                     onTextChange = { messageDraft = it },
+                    replyingToSender = replyingTo?.senderName,
+                    replyingToText = replyingTo?.text,
+                    onCancelReply = { replyingTo = null },
                     onSend = {
                         val toSend = messageDraft.trim()
                         if (toSend.isNotEmpty()) {
+                            val targetReply = replyingTo
                             messageDraft = ""
+                            replyingTo = null
                             viewModel.sendGroupMessage(
                                 group = group,
                                 senderProfile = myProfile,
                                 text = toSend,
+                                replyToMessageId = targetReply?.id,
+                                replyToText = targetReply?.text,
                             )
                         }
                     },
@@ -640,6 +669,12 @@ fun GroupChatDetailScreen(
                                     isOutgoing = msg.senderId == currentUserId,
                                     showSenderName = true,
                                     senderColorIndex = msg.senderColorIndex,
+                                    replyToText = msg.replyToText,
+                                    onLongPress = if (currentUserId in group.memberUids) {
+                                        { replyingTo = msg }
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
                         }

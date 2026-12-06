@@ -85,14 +85,21 @@ test("User PII profile & settings: owner CRUD succeeds, cross-user read/write & 
     })
   );
 
-  // Cross-user PII read/write denied
+  // Cross-user direct PII get/write denied, and unfiltered users list denied
   await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(bobDb.collection("users").get());
   await assertFails(
     bobDb.collection("users").doc(ALICE_UID).update({
       bio: "Hacked",
       updatedAt: new Date(Date.now() - 1000),
     })
   );
+
+  // Batch phoneNumber whereIn query succeeds for signed-in contact matching
+  const phoneSnap = await assertSucceeds(
+    bobDb.collection("users").where("phoneNumber", "in", ["+201001234567", "+201119998877"]).get()
+  );
+  assert.strictEqual(phoneSnap.size, 1);
 
   // Shadow field & future timestamp rejected
   await assertFails(
@@ -195,6 +202,19 @@ test("Private chats & messages: participants can create/read/send, outsiders are
     })
   );
 
+  // Send reply message with replyToMessageId & replyToText as Alice
+  await assertSucceeds(
+    aliceDb.collection("private_chats").doc(chatId).collection("messages").doc("msg_2").set({
+      senderId: ALICE_UID,
+      senderName: "أحمد",
+      text: "وعليكم السلام!",
+      participantUids: [ALICE_UID, BOB_UID],
+      replyToMessageId: "msg_1",
+      replyToText: "السلام عليكم!",
+      createdAt: new Date(Date.now() - 500),
+    })
+  );
+
   // Update chat preview
   await assertSucceeds(
     bobDb.collection("private_chats").doc(chatId).update({
@@ -273,7 +293,7 @@ test("Groups & group messages: public join, private isolation, and messaging wor
     })
   );
 
-  // Bob posts message after joining
+  // Bob posts message and reply after joining
   await assertSucceeds(
     bobDb.collection("groups").doc("grp_pub").collection("messages").doc("m_1").set({
       senderId: BOB_UID,
@@ -283,6 +303,19 @@ test("Groups & group messages: public join, private isolation, and messaging wor
       groupVisibility: "PUBLIC",
       memberUids: [ALICE_UID, BOB_UID],
       createdAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("groups").doc("grp_pub").collection("messages").doc("m_2").set({
+      senderId: ALICE_UID,
+      senderName: "أحمد",
+      senderColorIndex: 0,
+      text: "مرحباً بك!",
+      groupVisibility: "PUBLIC",
+      memberUids: [ALICE_UID, BOB_UID],
+      replyToMessageId: "m_1",
+      replyToText: "أهلاً بالجميع!",
+      createdAt: new Date(Date.now() - 500),
     })
   );
 

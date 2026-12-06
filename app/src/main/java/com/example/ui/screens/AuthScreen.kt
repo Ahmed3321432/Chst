@@ -59,6 +59,8 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.data.firebase.attemptAutoSignIn
 import com.example.data.firebase.onGoogleSignInClicked
+import com.example.ui.components.TonalChipTone
+import com.example.ui.components.TonalIconPill
 
 @Composable
 fun AuthScreen(
@@ -160,18 +162,21 @@ fun AuthScreen(
 
                 FeatureHighlightRow(
                     icon = Icons.Filled.Lock,
+                    tone = TonalChipTone.LAVENDER,
                     title = "محادثات خاصة فورية",
                     description = "تواصل مباشرة مع الأصدقاء عبر رسائل محمية ومتزامنة لحظياً.",
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 FeatureHighlightRow(
                     icon = Icons.Filled.Groups,
+                    tone = TonalChipTone.MINT,
                     title = "مجموعات عامة وخاصة",
                     description = "أنشئ مجموعاتك الخاصة أو انضم إلى غرف النقاش العامة بسهولة.",
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 FeatureHighlightRow(
                     icon = Icons.Filled.PhoneAndroid,
+                    tone = TonalChipTone.PINK,
                     title = "ملف شخصي ورقم هاتف",
                     description = "خصّص ملفك الشخصي وأضف رقم هاتفك وحالتك من داخل الحساب.",
                 )
@@ -223,10 +228,10 @@ fun AuthScreen(
                         )
                     },
                     enabled = !isLoading && !isAutoSigningIn,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -237,7 +242,7 @@ fun AuthScreen(
                     if (isLoading || isAutoSigningIn) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             strokeWidth = 2.5.dp,
                         )
                         Spacer(modifier = Modifier.width(10.dp))
@@ -255,6 +260,7 @@ fun AuthScreen(
                         Text(
                             text = "تسجيل الدخول بحساب Google",
                             style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }
@@ -263,17 +269,17 @@ fun AuthScreen(
 
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        containerColor = MaterialTheme.colorScheme.surface,
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(28.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "يدعم هذا التطبيق الدخول الموثّق عبر Google لحماية محادثاتك، ويمكنك إضافة رقم هاتفك في الملف الشخصي بعد الدخول. (لتفعيل دخول الزائر أو SMS يلزم تفعيلهما في Firebase Console)",
+                        text = "يدعم هذا التطبيق الدخول الموثّق عبر Google لحماية محادثاتك، ويمكنك إضافة رقم هاتفك مباشرة بعد تسجيل الدخول أو من الملف الشخصي.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(14.dp),
                     )
                 }
             }
@@ -284,44 +290,43 @@ fun AuthScreen(
 @Composable
 private fun FeatureHighlightRow(
     icon: ImageVector,
+    tone: TonalChipTone,
     title: String,
     description: String,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.size(42.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp),
+            TonalIconPill(
+                icon = icon,
+                contentDescription = title,
+                tone = tone,
+                size = 44.dp,
+                iconSize = 22.dp,
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

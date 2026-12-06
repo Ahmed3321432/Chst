@@ -1,13 +1,17 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.firebase.ChatRepository
+import com.example.data.local.ContactsReader
 import com.example.data.local.ReadReceiptStore
+import com.example.data.model.FindFriendsResult
 import com.example.data.model.GroupChat
 import com.example.data.model.GroupMessage
 import com.example.data.model.GroupVisibility
+import com.example.data.model.MatchedFriend
 import com.example.data.model.OnlineStatus
 import com.example.data.model.PrivateChat
 import com.example.data.model.PrivateMessage
@@ -51,6 +55,9 @@ class ChatViewModel(
     val phonePromptSkipped: StateFlow<Boolean> = _phonePromptSkipped.asStateFlow()
 
     private val _activePrivateChatId = MutableStateFlow<String?>(null)
+
+    private val _findFriendsState = MutableStateFlow<UiState<FindFriendsResult>?>(null)
+    val findFriendsState: StateFlow<UiState<FindFriendsResult>?> = _findFriendsState.asStateFlow()
 
     init {
         val currentUser = Firebase.auth.currentUser
@@ -274,14 +281,92 @@ class ChatViewModel(
         }
     }
 
+    fun findFriendsFromContacts(context: Context, myPhoneNumber: String?) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            _findFriendsState.value = UiState.Loading
+            try {
+                val contacts = ContactsReader.readNormalizedContacts(appContext)
+                    .filter { it.phoneNumberE164 != myPhoneNumber }
+                if (contacts.isEmpty()) {
+                    _findFriendsState.value = UiState.Success(
+                        FindFriendsResult(onTawasul = emptyList(), toInvite = emptyList())
+                    )
+                    return@launch
+                }
+
+                repository.findUsersByPhoneNumbers(contacts.map { it.phoneNumberE164 })
+                    .onSuccess { matchedProfiles ->
+                        val matchedByPhone = matchedProfiles
+                            .filter { !it.phoneNumber.isNullOrBlank() }
+                            .associateBy { it.phoneNumber!! }
+                        val onTawasul = mutableListOf<MatchedFriend>()
+                        val toInvite = mutableListOf<com.example.data.model.DeviceContact>()
+                        contacts.forEach { contact ->
+                            val userDoc = matchedByPhone[contact.phoneNumberE164]
+                            if (userDoc != null) {
+                                onTawasul += MatchedFriend(
+                                    user = PublicProfile(
+                                        id = userDoc.userId,
+                                        userId = userDoc.userId,
+                                        displayName = userDoc.displayName,
+                                        handle = userDoc.handle,
+                                        bio = userDoc.bio,
+                                        onlineStatus = userDoc.onlineStatus,
+                                        avatarColorIndex = userDoc.avatarColorIndex,
+                                        discoverable = userDoc.discoverable,
+                                        createdAt = userDoc.createdAt,
+                                        updatedAt = userDoc.updatedAt,
+                                    ),
+                                    phoneNumberE164 = contact.phoneNumberE164,
+                                    contactName = contact.displayName,
+                                )
+                            } else {
+                                toInvite += contact
+                            }
+                        }
+                        _findFriendsState.value = UiState.Success(
+                            FindFriendsResult(
+                                onTawasul = onTawasul.distinctBy { it.user.userId },
+                                toInvite = toInvite,
+                            )
+                        )
+                    }
+                    .onFailure { error ->
+                        _findFriendsState.value = UiState.Error(
+                            error.localizedMessage ?: "تعذر البحث عن الأصدقاء في جهات الاتصال"
+                        )
+                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _findFriendsState.value = UiState.Error(
+                    e.localizedMessage ?: "تعذر قراءة جهات الاتصال"
+                )
+            }
+        }
+    }
+
+    fun clearFindFriendsState() {
+        _findFriendsState.value = null
+    }
+
     fun sendPrivateMessage(
         chat: PrivateChat,
         senderName: String,
         text: String,
+        replyToMessageId: String? = null,
+        replyToText: String? = null,
         onSent: () -> Unit = {},
     ) {
         viewModelScope.launch {
-            repository.sendPrivateMessage(chat, senderName, text)
+            repository.sendPrivateMessage(
+                chat = chat,
+                senderName = senderName,
+                text = text,
+                replyToMessageId = replyToMessageId,
+                replyToText = replyToText,
+            )
                 .onSuccess {
                     markPrivateChatRead(chat.id)
                     onSent()
@@ -366,10 +451,18 @@ class ChatViewModel(
         group: GroupChat,
         senderProfile: UserProfile,
         text: String,
+        replyToMessageId: String? = null,
+        replyToText: String? = null,
         onSent: () -> Unit = {},
     ) {
         viewModelScope.launch {
-            repository.sendGroupMessage(group, senderProfile, text)
+            repository.sendGroupMessage(
+                group = group,
+                senderProfile = senderProfile,
+                text = text,
+                replyToMessageId = replyToMessageId,
+                replyToText = replyToText,
+            )
                 .onSuccess { onSent() }
                 .onFailure { error ->
                     _actionMessage.value = error.localizedMessage ?: "تعذر إرسال الرسالة"
