@@ -256,6 +256,30 @@ class ChatRepository(
         }
     }
 
+    suspend fun savePhoneNumber(phoneNumberE164: String): Result<Unit> {
+        var currentPath = "users"
+        return try {
+            val uid = requireUserId()
+            val trimmed = phoneNumberE164.trim()
+            require(trimmed.length <= 25 && trimmed.matches(Regex("^\\+[1-9]\\d{6,14}$"))) {
+                "يرجى إدخال رقم هاتف صحيح بالصيغة الدولية"
+            }
+            currentPath = "users/$uid"
+            db.collection("users").document(uid).update(
+                mapOf(
+                    "phoneNumber" to trimmed,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, currentPath)
+            Result.failure(e)
+        }
+    }
+
     fun observePrivateChats(userId: String): Flow<List<PrivateChat>> = flow {
         val uid = requireUserId()
         check(uid == userId)

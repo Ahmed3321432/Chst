@@ -58,12 +58,14 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.data.firebase.ChatRepository
 import com.example.data.firebase.signOut
+import com.example.data.local.ReadReceiptStore
 import com.example.data.model.OnlineStatus
 import com.example.data.model.UiState
 import com.example.ui.components.AvatarCircle
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.GroupChatDetailScreen
 import com.example.ui.screens.GroupsTab
+import com.example.ui.screens.PhoneOnboardingScreen
 import com.example.ui.screens.PrivateChatDetailScreen
 import com.example.ui.screens.PrivateChatsTab
 import com.example.ui.screens.ProfileScreen
@@ -132,7 +134,11 @@ private fun AuthenticatedChatApp(currentUserId: String) {
                 }
                 val databaseId = app.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(databaseId)
-                ChatViewModel(ChatRepository(db), currentUserId)
+                ChatViewModel(
+                    repository = ChatRepository(db),
+                    readReceiptStore = ReadReceiptStore(app),
+                    currentUserId = currentUserId,
+                )
             }
         }
     )
@@ -140,10 +146,12 @@ private fun AuthenticatedChatApp(currentUserId: String) {
     val myProfileState by chatViewModel.myProfile.collectAsStateWithLifecycle()
     val discoverableUsersState by chatViewModel.discoverableUsers.collectAsStateWithLifecycle()
     val privateChatsState by chatViewModel.privateChats.collectAsStateWithLifecycle()
+    val unreadCounts by chatViewModel.unreadCounts.collectAsStateWithLifecycle()
     val myGroupsState by chatViewModel.myGroups.collectAsStateWithLifecycle()
     val publicGroupsState by chatViewModel.publicGroups.collectAsStateWithLifecycle()
     val actionMessage by chatViewModel.actionMessage.collectAsStateWithLifecycle()
     val isBusy by chatViewModel.isBusy.collectAsStateWithLifecycle()
+    val phonePromptSkipped by chatViewModel.phonePromptSkipped.collectAsStateWithLifecycle()
 
     val myProfile = (myProfileState as? UiState.Success)?.data
     val darkTheme = myProfile?.darkModeEnabled ?: isSystemInDarkTheme()
@@ -165,7 +173,24 @@ private fun AuthenticatedChatApp(currentUserId: String) {
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     TawasulTheme(darkTheme = darkTheme) {
-        when (val dest = destination) {
+        val needsPhoneOnboarding = myProfileState is UiState.Success &&
+            myProfile != null &&
+            myProfile.phoneNumber == null &&
+            !phonePromptSkipped
+
+        if (needsPhoneOnboarding) {
+            PhoneOnboardingScreen(
+                isBusy = isBusy,
+                errorMessage = actionMessage,
+                onSavePhoneNumber = { e164 ->
+                    chatViewModel.savePhoneNumber(e164)
+                },
+                onSkip = {
+                    chatViewModel.skipPhoneOnboarding()
+                },
+            )
+        } else {
+            when (val dest = destination) {
             is ActiveDestination.ProfileEditor -> {
                 ProfileScreen(
                     myProfile = myProfile,
@@ -332,7 +357,9 @@ private fun AuthenticatedChatApp(currentUserId: String) {
                                         myProfile = myProfile,
                                         chatsState = privateChatsState,
                                         discoverableUsersState = discoverableUsersState,
+                                        unreadCounts = unreadCounts,
                                         onOpenChat = { chatId ->
+                                            chatViewModel.markPrivateChatRead(chatId)
                                             destination = ActiveDestination.PrivateChatRoom(chatId)
                                         },
                                         onStartChatWithUser = { otherUser ->
@@ -407,6 +434,7 @@ private fun AuthenticatedChatApp(currentUserId: String) {
                         }
                     }
                 }
+            }
             }
         }
     }

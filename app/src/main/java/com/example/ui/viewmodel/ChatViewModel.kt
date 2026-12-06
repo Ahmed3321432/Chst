@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.firebase.ChatRepository
+import com.example.data.local.ReadReceiptStore
 import com.example.data.model.GroupChat
 import com.example.data.model.GroupMessage
 import com.example.data.model.GroupVisibility
@@ -17,18 +18,24 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(
     private val repository: ChatRepository,
+    private val readReceiptStore: ReadReceiptStore,
     val currentUserId: String,
 ) : ViewModel() {
 
@@ -37,6 +44,13 @@ class ChatViewModel(
 
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+
+    private val _phonePromptSkipped = MutableStateFlow(
+        readReceiptStore.isPhoneOnboardingSkipped(currentUserId)
+    )
+    val phonePromptSkipped: StateFlow<Boolean> = _phonePromptSkipped.asStateFlow()
+
+    private val _activePrivateChatId = MutableStateFlow<String?>(null)
 
     init {
         val currentUser = Firebase.auth.currentUser
@@ -76,6 +90,51 @@ class ChatViewModel(
     val privateChats: StateFlow<UiState<List<PrivateChat>>> =
         repository.observePrivateChats(currentUserId).toUiStateFlow("privateChats")
 
+    val unreadCounts: StateFlow<Map<String, Int>> =
+        privateChats.flatMapLatest { state ->
+            val chats = (state as? UiState.Success)?.data.orEmpty()
+            if (chats.isEmpty()) {
+                flowOf(emptyMap())
+            } else {
+                val perChatMessageFlows = chats.map { chat ->
+                    repository.observePrivateMessages(chat.id)
+                        .map { msgs -> chat.id to msgs }
+                        .catch { error ->
+                            val firestoreError = generateSequence(error) { it.cause }
+                                .filterIsInstance<FirebaseFirestoreException>()
+                                .firstOrNull()
+                            if (firestoreError == null && error is CancellationException) throw error
+                            Log.w(TAG, "Error counting unread for chat ${chat.id}", firestoreError ?: error)
+                            emit(chat.id to emptyList())
+                        }
+                }
+                val combinedMessagesFlow: Flow<Map<String, List<PrivateMessage>>> =
+                    combine(perChatMessageFlows) { pairs -> pairs.toMap() }
+
+                combine(
+                    combinedMessagesFlow,
+                    readReceiptStore.readVersion,
+                    _activePrivateChatId,
+                ) { messagesByChat, _, activeChatId ->
+                    messagesByChat.mapValues { (chatId, messages) ->
+                        if (chatId == activeChatId) {
+                            0
+                        } else {
+                            val lastReadMillis = readReceiptStore.getLastReadAtMillis(currentUserId, chatId)
+                            messages.count { msg ->
+                                msg.senderId != currentUserId &&
+                                    (msg.createdAt?.toDate()?.time ?: Long.MAX_VALUE) > lastReadMillis
+                            }
+                        }
+                    }
+                }
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = emptyMap(),
+        )
+
     val myGroups: StateFlow<UiState<List<GroupChat>>> =
         repository.observeMyGroups(currentUserId).toUiStateFlow("myGroups")
 
@@ -110,6 +169,44 @@ class ChatViewModel(
 
     fun clearActionMessage() {
         _actionMessage.value = null
+    }
+
+    fun skipPhoneOnboarding() {
+        readReceiptStore.setPhoneOnboardingSkipped(currentUserId, true)
+        _phonePromptSkipped.value = true
+    }
+
+    fun savePhoneNumber(
+        phoneNumberE164: String,
+        onSuccess: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.savePhoneNumber(phoneNumberE164)
+                .onSuccess {
+                    _actionMessage.value = "تم حفظ رقم الهاتف بنجاح"
+                    onSuccess()
+                }
+                .onFailure { error ->
+                    _actionMessage.value = error.localizedMessage ?: "تعذر حفظ رقم الهاتف"
+                }
+            _isBusy.value = false
+        }
+    }
+
+    fun setActivePrivateChat(chatId: String?) {
+        _activePrivateChatId.value = chatId
+        if (!chatId.isNullOrBlank()) {
+            markPrivateChatRead(chatId)
+        }
+    }
+
+    fun markPrivateChatRead(chatId: String, timestampMillis: Long = System.currentTimeMillis()) {
+        readReceiptStore.markChatRead(
+            userId = currentUserId,
+            chatId = chatId,
+            timestampMillis = maxOf(timestampMillis, System.currentTimeMillis()),
+        )
     }
 
     fun updateProfile(
@@ -166,7 +263,10 @@ class ChatViewModel(
         viewModelScope.launch {
             _isBusy.value = true
             repository.startOrOpenPrivateChat(myProfile, otherUser)
-                .onSuccess { chatId -> onOpened(chatId) }
+                .onSuccess { chatId ->
+                    markPrivateChatRead(chatId)
+                    onOpened(chatId)
+                }
                 .onFailure { error ->
                     _actionMessage.value = error.localizedMessage ?: "تعذر بدء المحادثة"
                 }
@@ -182,7 +282,10 @@ class ChatViewModel(
     ) {
         viewModelScope.launch {
             repository.sendPrivateMessage(chat, senderName, text)
-                .onSuccess { onSent() }
+                .onSuccess {
+                    markPrivateChatRead(chat.id)
+                    onSent()
+                }
                 .onFailure { error ->
                     _actionMessage.value = error.localizedMessage ?: "تعذر إرسال الرسالة"
                 }

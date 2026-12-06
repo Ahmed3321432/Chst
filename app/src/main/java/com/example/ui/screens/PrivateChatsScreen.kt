@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -43,6 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +77,7 @@ fun PrivateChatsTab(
     myProfile: UserProfile?,
     chatsState: UiState<List<PrivateChat>>,
     discoverableUsersState: UiState<List<PublicProfile>>,
+    unreadCounts: Map<String, Int> = emptyMap(),
     onOpenChat: (String) -> Unit,
     onStartChatWithUser: (PublicProfile) -> Unit,
     modifier: Modifier = Modifier,
@@ -161,6 +164,7 @@ fun PrivateChatsTab(
                                     otherName = otherName,
                                     otherColor = otherColor,
                                     otherStatus = otherStatus,
+                                    unreadCount = unreadCounts[chat.id] ?: 0,
                                     onClick = { onOpenChat(chat.id) },
                                 )
                             }
@@ -314,6 +318,7 @@ private fun PrivateChatRow(
     otherName: String,
     otherColor: Int,
     otherStatus: OnlineStatus?,
+    unreadCount: Int,
     onClick: () -> Unit,
 ) {
     Card(
@@ -357,17 +362,41 @@ private fun PrivateChatRow(
                     Text(
                         text = formatChatTime(chat.lastMessageAt ?: chat.createdAt),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (unreadCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (unreadCount > 0) FontWeight.Bold else FontWeight.Normal,
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = chat.lastMessageText.ifBlank { "ابدأ المحادثة الآن..." },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = chat.lastMessageText.ifBlank { "ابدأ المحادثة الآن..." },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (unreadCount > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (unreadCount > 0) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            shape = CircleShape,
+                            modifier = Modifier.testTag("unread_badge_${chat.id}"),
+                        ) {
+                            Text(
+                                text = if (unreadCount > 99) "99+" else unreadCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -396,8 +425,17 @@ fun PrivateChatDetailScreen(
     var messageDraft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
+    DisposableEffect(chat.id) {
+        viewModel.setActivePrivateChat(chat.id)
+        onDispose {
+            viewModel.setActivePrivateChat(null)
+        }
+    }
+
     val messagesList = (messagesState as? UiState.Success)?.data.orEmpty()
-    LaunchedEffect(messagesList.size) {
+    LaunchedEffect(chat.id, messagesList.size) {
+        val latestMsgMillis = messagesList.maxOfOrNull { it.createdAt?.toDate()?.time ?: 0L } ?: 0L
+        viewModel.markPrivateChatRead(chat.id, maxOf(latestMsgMillis, System.currentTimeMillis()))
         if (messagesList.isNotEmpty()) {
             listState.animateScrollToItem(messagesList.lastIndex)
         }
